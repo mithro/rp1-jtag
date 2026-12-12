@@ -44,7 +44,22 @@ void         rp1_jtag_close(rp1_jtag_t *jtag);
  */
 rp1_jtag_t *rp1_jtag_init_loopback(void);
 
-/* Clock configuration */
+/*
+ * Clock configuration
+ *
+ * TCK comes from the 200 MHz PIO clock through a divider, so not every
+ * frequency is possible.
+ *
+ * rp1_jtag_set_freq() takes the highest possible TCK that is not above
+ * freq_hz. A run of 256 bits or more with the same TMS reaches 100 MHz, a
+ * shorter one 40 MHz; a request above that gives the highest TCK. It returns
+ * RP1_JTAG_ERR_PARAM for 0 and for less than 611 Hz, which is too slow for
+ * the divider, and then changes nothing.
+ *
+ * rp1_jtag_get_freq() returns the real TCK of those longer runs, in Hz,
+ * rounded down. The shorter ones differ from it by the divider's rounding,
+ * and stop at 40 MHz.
+ */
 int      rp1_jtag_set_freq(rp1_jtag_t *jtag, uint32_t freq_hz);
 uint32_t rp1_jtag_get_freq(rp1_jtag_t *jtag);
 

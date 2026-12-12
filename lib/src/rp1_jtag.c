@@ -205,6 +205,35 @@ static int pio_shift_chunk(rp1_jtag_t *jtag,
     return 0;
 }
 
+/* ---- Clock ---- */
+
+/*
+ * Clock divider (256 stands for 1.0) for TCK at freq_hz.
+ * TCK = PIO clock / (instr_per_bit * divider). Rounded up, so that TCK is
+ * never faster than asked. The result can be above CLK_DIV_MAX: freq_hz is
+ * then too slow for this program.
+ */
+static uint64_t clk_divider(uint32_t freq_hz, int instr_per_bit)
+{
+    uint64_t instr_hz = (uint64_t)freq_hz * instr_per_bit;
+    uint64_t div = ((uint64_t)RP1_PIO_CLK_HZ * CLK_DIV_ONE + instr_hz - 1) /
+                   instr_hz;
+    return div < CLK_DIV_ONE ? CLK_DIV_ONE : div;
+}
+
+/* The same for PIOLib. A float holds every divider up to CLK_DIV_MAX exactly. */
+static float clk_divider_float(uint32_t freq_hz, int instr_per_bit)
+{
+    return (float)clk_divider(freq_hz, instr_per_bit) / CLK_DIV_ONE;
+}
+
+/* May the fast program be used? Not in loopback, and not below its slowest TCK. */
+static bool fast_program_usable(const rp1_jtag_t *jtag)
+{
+    return jtag->mode == MODE_JTAG &&
+           clk_divider(jtag->freq_hz, INSTR_PER_BIT_FAST) <= CLK_DIV_MAX;
+}
+
 /* ---- Program switching ---- */
 
 /*
@@ -237,11 +266,7 @@ static int switch_program(rp1_jtag_t *jtag, pio_program_id_t prog,
     jtag->instr_per_bit = new_instr_per_bit;
 
     /* Update divider for new program's instructions-per-bit */
-    float div = (float)RP1_PIO_CLK_HZ /
-                (jtag->freq_hz * jtag->instr_per_bit);
-    if (div < 1.0f)
-        div = 1.0f;
-    be->ops->set_clk_div(be, div);
+    be->ops->set_clk_div(be, clk_divider_float(jtag->freq_hz, new_instr_per_bit));
 
     return 0;
 }
@@ -437,9 +462,10 @@ int pio_shift_run(rp1_jtag_t *jtag, bool tms_value,
      * exact multiples of 32 bits. Remainder goes through counted program.
      *
      * Not used in loopback mode (fast program uses real pins, loopback
-     * program uses internal y-register copy).
+     * program uses internal y-register copy), nor for a TCK slower than
+     * the fast program can run.
      */
-    if (remaining >= FAST_PROGRAM_THRESHOLD && jtag->mode == MODE_JTAG) {
+    if (remaining >= FAST_PROGRAM_THRESHOLD && fast_program_usable(jtag)) {
         uint32_t fast_bits = (remaining / BITS_PER_WORD) * BITS_PER_WORD;
         uint32_t remainder_bits = remaining - fast_bits;
 
@@ -540,8 +566,7 @@ static rp1_jtag_t *init_common(pio_backend_t *backend,
         .out_base     = pins ? pins->tdi : -1,
         .in_base      = pins ? pins->tdo : -1,
         .tms_base     = pins ? pins->tms : -1,
-        .clk_div      = (float)RP1_PIO_CLK_HZ /
-                         (jtag->freq_hz * jtag->instr_per_bit),
+        .clk_div      = clk_divider_float(jtag->freq_hz, jtag->instr_per_bit),
     };
 
     int rc = backend->ops->init(backend, prog, &sm_pins);
@@ -598,15 +623,21 @@ int rp1_jtag_set_freq(rp1_jtag_t *jtag, uint32_t freq_hz)
     if (!jtag || freq_hz == 0)
         return RP1_JTAG_ERR_PARAM;
 
-    /*
-     * Clock divider: TCK freq = PIO_CLK / (instr_per_bit * divider).
-     * jtag_shift uses 5 instr/bit, jtag_shift_fast uses 2 instr/bit.
-     */
-    float div = (float)RP1_PIO_CLK_HZ / (freq_hz * jtag->instr_per_bit);
-    if (div < 1.0f)
-        div = 1.0f;
+    /* Too slow even for the program with the most instructions per bit */
+    if (clk_divider(freq_hz, INSTR_PER_BIT_COUNTED) > CLK_DIV_MAX)
+        return RP1_JTAG_ERR_PARAM;
 
-    int rc = jtag->backend->ops->set_clk_div(jtag->backend, div);
+    /*
+     * The fast program can still be loaded from the last shift when freq_hz
+     * is too slow for it. The next shift then loads the other one, and with
+     * it the right divider.
+     */
+    uint64_t div = clk_divider(freq_hz, jtag->instr_per_bit);
+    if (div > CLK_DIV_MAX)
+        div = CLK_DIV_MAX;
+
+    int rc = jtag->backend->ops->set_clk_div(jtag->backend,
+                                             (float)div / CLK_DIV_ONE);
     if (rc < 0)
         return RP1_JTAG_ERR_IO;
 
@@ -618,7 +649,13 @@ uint32_t rp1_jtag_get_freq(rp1_jtag_t *jtag)
 {
     if (!jtag)
         return 0;
-    return jtag->freq_hz;
+
+    /* With either program the divider is as close to freq_hz as it gets, but
+     * the fast one reaches a higher TCK. */
+    int instr_per_bit = fast_program_usable(jtag) ? INSTR_PER_BIT_FAST
+                                                  : INSTR_PER_BIT_COUNTED;
+    return (uint64_t)RP1_PIO_CLK_HZ * CLK_DIV_ONE /
+           (clk_divider(jtag->freq_hz, instr_per_bit) * instr_per_bit);
 }
 
 int rp1_jtag_shift(rp1_jtag_t *jtag, uint32_t num_bits,

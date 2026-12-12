@@ -204,6 +204,11 @@ void pio_backend_mock_set_tdo_data(pio_backend_t *be,
     m->rx_read_pos = 0;
 }
 
+float pio_backend_mock_get_clk_div(pio_backend_t *be)
+{
+    return ((mock_backend_t *)be)->clk_div;
+}
+
 int pio_backend_mock_get_tdi_data(pio_backend_t *be,
                                   uint32_t *words,
                                   int max_words)
