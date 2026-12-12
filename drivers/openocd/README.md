@@ -17,7 +17,9 @@ cmake --build build
 sudo cmake --install build
 sudo ldconfig
 
-# 2. Clone and patch OpenOCD
+# 2. Clone and patch OpenOCD: its master branch. The driver uses the adapter
+#    speed callbacks of 26 October 2026 (commit 08e02ca0), so neither v0.12.0
+#    nor an older checkout builds with it.
 git clone https://github.com/openocd-org/openocd.git
 python3 integrate.py openocd
 
