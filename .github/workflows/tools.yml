@@ -46,6 +46,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Only some of the hosted arm64 machines can run 32-bit programs. On
+      # the others an armhf container ends with "exec format error".
+      - name: See whether this machine runs the platform's programs
+        id: native
+        run: |
+          if docker run --rm --platform "${{ matrix.platform }}" debian:trixie true; then
+            echo "runs=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "runs=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Emulate the platform where the machine cannot run it
+        if: steps.native.outputs.runs == 'no'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: ${{ matrix.platform }}
+
       - name: Build openFPGALoader with the rp1pio cable driver
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -136,6 +153,23 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # Only some of the hosted arm64 machines can run 32-bit programs. On
+      # the others an armhf container ends with "exec format error".
+      - name: See whether this machine runs the platform's programs
+        id: native
+        run: |
+          if docker run --rm --platform "${{ matrix.platform }}" debian:trixie true; then
+            echo "runs=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "runs=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Emulate the platform where the machine cannot run it
+        if: steps.native.outputs.runs == 'no'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: ${{ matrix.platform }}
 
       - name: Build OpenOCD with the rp1_pio_jtag adapter driver
         env:
