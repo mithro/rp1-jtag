@@ -57,7 +57,7 @@ for 10.
 | `perf/07-dma-continuous-concurrent` | Continuous state machine, concurrent TX+RX DMA | DONE=0, data corruption | |
 | `perf/08-fifo-write-count-word` | No DMA: count word plus `pio_sm_put_blocking` per word | 9.42 s at any TCK, DONE=1 | |
 | `perf/09-dma-hybrid-streaming` | Streaming DMA in 32-byte chunks, TX then RX, with a FIFO write for the tail | 6.1 s, DONE=1 | |
-| `perf/10-dma-interleaved-streaming` | The same 32-byte chunks in a rewritten shift function, whole 8-word chunks only, without the FIFO tail | 5.9 to 6.1 s, DONE=1, 29/29 BYPASS | 5.9 s DONE=1 (6.12.47); **DONE=0 on 6.18.50** |
+| `perf/10-dma-interleaved-streaming` | The same streaming in a rewritten shift function: DMA for whole 8-word chunks only, every leftover word and bit by FIFO writes | 5.9 to 6.1 s, DONE=1, 29/29 BYPASS | 5.9 s DONE=1 (6.12.47); **DONE=0 on 6.18.50** |
 | `perf/11-dma-txonly-streaming` | TX-only DMA with autopush off; 32-bit alignment buffer in the openFPGALoader driver; chunks of 16 then 28 bytes | 3.58 s at 10 MHz, DONE=1, 29/29 BYPASS | |
 | `perf/12-jtag-stream-joined-fifo` | Two-instruction `jtag_stream` PIO program, joined 16-word TX FIFO, 4096-byte DMA chunks | 1.75 s at 20 MHz, 3.27 s at 10 MHz, DONE=1, 29/29 BYPASS | |
 
