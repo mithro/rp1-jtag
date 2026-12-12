@@ -151,6 +151,9 @@ void pio_backend_mock_set_tdo_data(pio_backend_t *be,
                                    const uint32_t *words,
                                    int num_words);
 
+/* The clock divider the mock was last given. */
+float pio_backend_mock_get_clk_div(pio_backend_t *be);
+
 /* Get the TDI data that was written to mock via sm_put(). */
 int pio_backend_mock_get_tdi_data(pio_backend_t *be,
                                   uint32_t *words,

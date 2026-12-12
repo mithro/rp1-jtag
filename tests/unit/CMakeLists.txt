@@ -24,3 +24,11 @@ target_include_directories(test_data_packing PRIVATE
     ${CMAKE_SOURCE_DIR}/lib/src
 )
 add_test(NAME unit_data_packing COMMAND test_data_packing)
+
+# Clock divider and the reported TCK
+add_executable(test_clock test_clock.c)
+target_link_libraries(test_clock rp1jtag_static)
+target_include_directories(test_clock PRIVATE
+    ${CMAKE_SOURCE_DIR}/lib/src
+)
+add_test(NAME unit_clock COMMAND test_clock)

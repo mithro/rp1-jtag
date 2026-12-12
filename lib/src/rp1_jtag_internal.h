@@ -13,6 +13,10 @@
 /* PIO clock frequency (RP1 PIO runs at 200 MHz) */
 #define RP1_PIO_CLK_HZ  200000000
 
+/* The PIO clock divider is a 16.8 fixed-point number: 256 stands for 1.0 */
+#define CLK_DIV_ONE  256
+#define CLK_DIV_MAX  0xFFFFFF
+
 /* Default JTAG clock frequency */
 #define DEFAULT_FREQ_HZ  6000000  /* 6 MHz */
 
