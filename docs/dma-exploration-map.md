@@ -1,7 +1,7 @@
 # Map of the fast-JTAG exploration branches
 
-Written 2026-10-04. `main` ships the slow, correct path (`use_dma = false`,
-word-by-word FIFO access). Everything that tried to go faster lives on the
+Written 2026-10-04, checked against the branches on 2026-12-12. `main` ships
+the slow, correct path (`use_dma = false`, word-by-word FIFO access). Everything that tried to go faster lives on the
 branches below. This page says what each branch is, what it claimed when it
 was written, and what has been re-measured since.
 
@@ -33,13 +33,18 @@ benchmarks branch creates. A branch therefore contains every earlier attempt;
 
 ## The attempts
 
-"Claimed" is what the commit messages and `benchmarks/RESULTS.md` had
-recorded about the attempt by the end of the line of work (February and
-March 2026, Pi 5 `rpi5-netv2`, NeTV2 XC7A100T, 3.8 MB `user-100.bit`, on a
+"Claimed" is what the commit messages and `benchmarks/RESULTS.md` (for
+attempts 11 and 12, the commit messages only) had recorded about the attempt
+by the end of the line of work (February and March 2026, Pi 5 `rpi5-netv2`, NeTV2 XC7A100T, 3.8 MB `user-100.bit`, on a
 kernel carrying raspberrypi/linux PR #7190, which was still open on
-2026-10-04). "Re-measured" is from 2026-09-22 on the same
-board with stock kernel 6.12.47 unless it says otherwise. An empty cell means
-nobody has re-measured that state.
+2026-12-12). An empty cell means nobody has re-measured that state.
+
+"Re-measured" is from 2026-09-22 on the same board, with stock kernel 6.12.47
+unless it says otherwise. This table is the only record of those runs in the
+repository. They were made on three commits of
+`wip/2026-10-03-rpi5-netv2-jtag-stream` that carry the same library code as
+the branches here: `28f13a6` for attempt 05, `1b125df` for 06 and `a75db41`
+for 10.
 
 | Branch | Idea | Claimed | Re-measured |
 |---|---|---|---|
@@ -51,8 +56,8 @@ nobody has re-measured that state.
 | `perf/06-dma-sm-reset-fix` | Sequential TX then RX, 224-bit chunks | 14.4 s, DONE=1, 29/29 BYPASS sizes | 14.6 s DONE=1 (6.12.47); 11.1 s DONE=1 (6.18.50) |
 | `perf/07-dma-continuous-concurrent` | Continuous state machine, concurrent TX+RX DMA | DONE=0, data corruption | |
 | `perf/08-fifo-write-count-word` | No DMA: count word plus `pio_sm_put_blocking` per word | 9.42 s at any TCK, DONE=1 | |
-| `perf/09-dma-hybrid-streaming` | Streaming DMA for whole words, FIFO write for the tail | 6.1 s, DONE=1 | |
-| `perf/10-dma-interleaved-streaming` | TX then RX DMA in 32-byte chunks | 5.9 to 6.1 s, DONE=1, 29/29 BYPASS | 5.9 s DONE=1 (6.12.47); **DONE=0 on 6.18.50** |
+| `perf/09-dma-hybrid-streaming` | Streaming DMA in 32-byte chunks, TX then RX, with a FIFO write for the tail | 6.1 s, DONE=1 | |
+| `perf/10-dma-interleaved-streaming` | The same 32-byte chunks in a rewritten shift function, whole 8-word chunks only, without the FIFO tail | 5.9 to 6.1 s, DONE=1, 29/29 BYPASS | 5.9 s DONE=1 (6.12.47); **DONE=0 on 6.18.50** |
 | `perf/11-dma-txonly-streaming` | TX-only DMA with autopush off; 32-bit alignment buffer in the openFPGALoader driver; chunks of 16 then 28 bytes | 3.58 s at 10 MHz, DONE=1, 29/29 BYPASS | |
 | `perf/12-jtag-stream-joined-fifo` | Two-instruction `jtag_stream` PIO program, joined 16-word TX FIFO, 4096-byte DMA chunks | 1.75 s at 20 MHz, 3.27 s at 10 MHz, DONE=1, 29/29 BYPASS | |
 
@@ -97,7 +102,10 @@ in a local branch and on the test board. Each commit was cherry-picked
 point. (`feature/xvc-daemon` and `feature/jtag-benchmarks` differ from it
 only by `main`'s `use_dma = false` change, which the original line never
 had.) The unsplit original is kept as
-`wip/2026-10-04-desktop-streaming-dma-lineage`. Three older preservation
+`wip/2026-10-04-desktop-streaming-dma-lineage`.
+`feature/phase1-core-library` holds the first attempts, up to 05, as they were
+before the split, with later merges of `main`; the `perf/*` branches replace
+it. Three older preservation
 branches remain: `wip/2026-10-03-rpi5-netv2-jtag-stream` and
 `wip/2026-10-03-rpi5-netv2-stash` (uncommitted states found on the test
 board; the first is an earlier copy of what attempts 11 and 12 commit), and
