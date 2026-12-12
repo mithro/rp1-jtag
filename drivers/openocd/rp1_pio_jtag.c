@@ -37,7 +37,7 @@ static int rp1_pio_jtag_reset_handler(int trst, int srst);
 /* ---- State ---- */
 
 static rp1_jtag_t *rp1_dev;
-static int speed_khz;
+static unsigned int speed_khz;
 
 static int tck_gpio = -1;
 static int tms_gpio = -1;
@@ -422,30 +422,24 @@ static int rp1_pio_jtag_reset_handler(int trst, int srst)
 
 /* ---- Speed ---- */
 
-static int rp1_pio_jtag_khz(int khz, int *jtag_speed)
+static int rp1_pio_jtag_convert_speed(unsigned int khz, unsigned int *set_khz)
 {
 	if (khz == 0) {
 		LOG_ERROR("rp1_pio_jtag: RTCK not supported");
 		return ERROR_FAIL;
 	}
-	*jtag_speed = khz;
+	*set_khz = khz;
 	return ERROR_OK;
 }
 
-static int rp1_pio_jtag_speed_div(int speed, int *khz)
+static int rp1_pio_jtag_set_speed(unsigned int khz)
 {
-	*khz = speed;
-	return ERROR_OK;
-}
-
-static int rp1_pio_jtag_speed(int speed)
-{
-	speed_khz = speed;
+	speed_khz = khz;
 	if (rp1_dev) {
-		int ret = rp1_jtag_set_freq(rp1_dev, speed * 1000);
+		int ret = rp1_jtag_set_freq(rp1_dev, khz * 1000);
 		if (ret < 0) {
-			LOG_ERROR("rp1_pio_jtag: failed to set freq %d kHz",
-				  speed);
+			LOG_ERROR("rp1_pio_jtag: failed to set freq %u kHz",
+				  khz);
 			return ERROR_FAIL;
 		}
 	}
@@ -485,7 +479,7 @@ static int rp1_pio_jtag_init(void)
 
 	if (speed_khz > 0) {
 		rp1_jtag_set_freq(rp1_dev, speed_khz * 1000);
-		LOG_INFO("rp1_pio_jtag: clock set to %d kHz", speed_khz);
+		LOG_INFO("rp1_pio_jtag: clock set to %u kHz", speed_khz);
 	}
 
 	return ERROR_OK;
@@ -596,9 +590,9 @@ struct adapter_driver rp1_pio_jtag_adapter_driver = {
 	.init = rp1_pio_jtag_init,
 	.quit = rp1_pio_jtag_quit,
 	.reset = rp1_pio_jtag_reset_handler,
-	.speed = rp1_pio_jtag_speed,
-	.khz = rp1_pio_jtag_khz,
-	.speed_div = rp1_pio_jtag_speed_div,
+	.convert_speed = rp1_pio_jtag_convert_speed,
+	.set_speed = rp1_pio_jtag_set_speed,
+	.get_real_speed = adapter_copy_real_speed,
 
 	.jtag_ops = &rp1_pio_jtag_interface,
 };
