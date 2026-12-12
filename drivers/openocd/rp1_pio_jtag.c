@@ -592,7 +592,6 @@ struct adapter_driver rp1_pio_jtag_adapter_driver = {
 	.reset = rp1_pio_jtag_reset_handler,
 	.convert_speed = rp1_pio_jtag_convert_speed,
 	.set_speed = rp1_pio_jtag_set_speed,
-	.get_real_speed = adapter_copy_real_speed,
 
 	.jtag_ops = &rp1_pio_jtag_interface,
 };
